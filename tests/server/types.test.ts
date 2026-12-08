@@ -3,7 +3,7 @@ import type { IncomingHttpHeaders } from 'node:http';
 import { describe, expectTypeOf, it } from 'vitest';
 
 import type { CallToolResult, InputRequiredResult } from '@axium-lab/mcp';
-import type { ClientError, ToolList } from '@axium-lab/mcp/client';
+import type { CallToolOptions, ClientError, ToolList } from '@axium-lab/mcp/client';
 import type {
   CallToolMessage,
   DiscoverMessage,
@@ -45,5 +45,14 @@ describe('what the client returns — handed to the server', () => {
 
   it('an rpc error answers any message', () => {
     expectTypeOf<Extract<ClientError, { kind: 'rpc' }>>().toExtend<ServerError>();
+  });
+});
+
+describe('what the server hands over — given to the client', () => {
+  it('a call_tool message carries the options to pass the call on, absent ones included', () => {
+    const message = {} as CallToolMessage;
+    const { capabilities, inputResponses, requestState } = message;
+
+    expectTypeOf({ capabilities, inputResponses, requestState }).toExtend<CallToolOptions>();
   });
 });

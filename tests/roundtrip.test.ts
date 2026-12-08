@@ -181,7 +181,11 @@ describe('client and server — a gateway', () => {
     return connect(async (message) => {
       if (message.kind !== 'call_tool') return unexpected(message);
 
-      const called = await upstream.callTool(message.name, message.arguments, { capabilities: message.capabilities });
+      const called = await upstream.callTool(message.name, message.arguments, {
+        capabilities: message.capabilities,
+        inputResponses: message.inputResponses,
+        requestState: message.requestState,
+      });
       if (called.ok) return message.respond(called.value);
       return called.error.kind === 'rpc' ? message.error(called.error) : unexpected(message);
     });

@@ -70,10 +70,14 @@ export interface CallToolOptions extends ClientRequestOptions {
    * for input when this says it can be given. Default: nothing.
    */
   capabilities?: ClientCapabilities;
-  /** The answers to the `inputRequests` of an earlier `InputRequiredResult`, under the same keys. */
-  inputResponses?: InputResponses;
+  /**
+   * The answers to the `inputRequests` of an earlier `InputRequiredResult`, under the same keys.
+   * It takes `undefined`, as `requestState` does, so that what a `call_tool` message of the
+   * server carries can be passed on as it is.
+   */
+  inputResponses?: InputResponses | undefined;
   /** The `requestState` of that earlier result, exactly as received. */
-  requestState?: string;
+  requestState?: string | undefined;
   /**
    * The tool being called, as `listTools` returned it. Needed only when the tool marks
    * parameters with `x-mcp-header`: the client has to repeat those in HTTP headers, and it
