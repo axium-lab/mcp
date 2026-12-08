@@ -1,0 +1,42 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+
+    // Empty on purpose: the package is isomorphic, so nothing in src may reach for a
+    // Node global; tests have their own tsconfig that adds Node's types. `DOM` above is
+    // what types the platform `fetch`, `Response`, `ReadableStream`, `AbortSignal`,
+    // `TextDecoder` and `URL`.
+    "types": [],
+
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+
+    "verbatimModuleSyntax": true,
+
+    // Lets tests import the published specifiers while still being checked
+    // against the working tree. Mirrors the aliases in vitest.config.ts.
+    "paths": {
+      "@axium-lab/mcp": ["./src/index.ts"],
+      "@axium-lab/mcp/client": ["./src/client/index.ts"],
+      "@axium-lab/mcp/server": ["./src/server/index.ts"]
+    },
+
+    "declaration": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+
+    // tsup emits; tsc only typechecks.
+    "noEmit": true
+  },
+  "include": ["src"],
+  "exclude": ["node_modules", "dist"]
+}
