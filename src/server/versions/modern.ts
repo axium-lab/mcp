@@ -16,6 +16,7 @@ import type {
 import type { Read, Sender } from '../types/read.js';
 import type { WireRequest, WireResponse } from '../types/wire.js';
 import { jsonResponse, singleHeader } from '../wire.js';
+import { readCursor, readToolCall } from './common.js';
 
 // How a client talks since 2026-07-28: no handshake and no session. Every request stands
 // alone and says, in `_meta`, which version it speaks and what the client can do. It also
@@ -56,29 +57,26 @@ function refuse(id: RequestId, code: number, text: string): Read<never> {
 }
 
 function readListTools(id: RequestId, params: JsonObject, base: Base): Read<ListToolsMessage> {
-  const cursor = params.cursor ?? undefined;
-  if (cursor !== undefined && typeof cursor !== 'string') return refuse(id, ERROR_CODE.INVALID_PARAMS, 'params.cursor must be a string');
+  const cursor = readCursor(params);
+  if (!cursor.ok) return refuse(id, ERROR_CODE.INVALID_PARAMS, cursor.reason);
 
   const message: ListToolsMessage = { kind: 'list_tools', ...base, respond: (reply) => listToolsResponse(id, reply) };
-  if (cursor !== undefined) message.cursor = cursor;
+  if (cursor.value !== undefined) message.cursor = cursor.value;
   return { ok: true, value: message };
 }
 
 function readCallTool(id: RequestId, params: JsonObject, headers: WireRequest['headers'], base: Base): Read<CallToolMessage> {
   const invalid = (text: string): Read<never> => refuse(id, ERROR_CODE.INVALID_PARAMS, text);
 
-  const name = params.name ?? undefined;
-  if (typeof name !== 'string' || name === '') return invalid('params.name is required and must be a non-empty string');
+  const call = readToolCall(params);
+  if (!call.ok) return invalid(call.reason);
 
   // The header may carry the name as Base64, when it has characters HTTP cannot.
   const repeated = singleHeader(headers, HEADER.NAME);
   const decoded = repeated === undefined ? undefined : decodeHeaderValue(repeated);
-  if (decoded === undefined || !decoded.ok || decoded.value !== name) {
+  if (decoded === undefined || !decoded.ok || decoded.value !== call.value.name) {
     return refuse(id, ERROR_CODE.HEADER_MISMATCH, 'The Mcp-Name header is required, once, and must be params.name');
   }
-
-  const args = params.arguments ?? {};
-  if (!isRecord(args)) return invalid('params.arguments must be an object');
 
   const inputResponses = params.inputResponses ?? undefined;
   if (inputResponses !== undefined && !isInputResponses(inputResponses)) {
@@ -91,8 +89,7 @@ function readCallTool(id: RequestId, params: JsonObject, headers: WireRequest['h
   const message: CallToolMessage = {
     kind: 'call_tool',
     ...base,
-    name,
-    arguments: args,
+    ...call.value,
     respond: (result) => callToolResponse(id, result),
   };
   if (inputResponses !== undefined) message.inputResponses = inputResponses;

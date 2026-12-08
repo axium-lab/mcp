@@ -13,7 +13,8 @@ import {
   type WireResponse,
 } from '@axium-lab/mcp/server';
 
-const REQUEST = { jsonrpc: '2.0', id: 1, method: 'tools/list' };
+/** One the server answers on its own whatever the version: it serves no resources. */
+const REQUEST = { jsonrpc: '2.0', id: 1, method: 'resources/list' };
 
 /** What the server answers on its own. Fails the test if it hands the request over instead. */
 function answerTo(request: Partial<WireRequest>, options?: McpServerOptions): WireResponse {
