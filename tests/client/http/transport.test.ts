@@ -165,7 +165,7 @@ describe('Call.send — the answer', () => {
   it('reads a JSON-RPC error into an rpc error', async () => {
     const { fetch } = stubFetch([json({ jsonrpc: '2.0', id: 1, error: { code: -32602, message: 'Unknown tool' } })]);
 
-    expect(await call({ fetch }).send(toolsList)).toEqual({ ok: false, error: { kind: 'rpc', message: 'Unknown tool', code: -32602 } });
+    expect(await call({ fetch }).send(toolsList)).toEqual({ ok: false, error: { kind: 'rpc', message: 'Unknown tool', code: -32602, status: 200 } });
   });
 
   it('reads a JSON-RPC error sent with a failed status', async () => {
@@ -181,7 +181,7 @@ describe('Call.send — the answer', () => {
   it('reads an error without an id, which is how a server answers what it could not read', async () => {
     const { fetch } = stubFetch([json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }, { status: 400 })]);
 
-    expect(await call({ fetch }).send(toolsList)).toMatchObject({ ok: false, error: { kind: 'rpc', code: -32700 } });
+    expect(await call({ fetch }).send(toolsList)).toMatchObject({ ok: false, error: { kind: 'rpc', code: -32700, status: 400 } });
   });
 
   it('gives back the response headers', async () => {
@@ -283,7 +283,7 @@ describe('Call.send — an event stream', () => {
   it('reads an error sent on the stream', async () => {
     const { fetch } = stubFetch([sse(progress, { jsonrpc: '2.0', id: 1, error: { code: -32603, message: 'boom' } })]);
 
-    expect(await call({ fetch }).send(toolsList)).toEqual({ ok: false, error: { kind: 'rpc', message: 'boom', code: -32603 } });
+    expect(await call({ fetch }).send(toolsList)).toEqual({ ok: false, error: { kind: 'rpc', message: 'boom', code: -32603, status: 200 } });
   });
 
   it('stops at the response and closes a stream the server keeps open', async () => {

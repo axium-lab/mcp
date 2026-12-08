@@ -57,22 +57,23 @@ describe('unauthorizedError', () => {
 
 describe('rpcError', () => {
   it('passes the code, the message and the data on', () => {
-    expect(rpcError({ code: -32602, message: 'Unknown tool: nope', data: { name: 'nope' } })).toEqual({
+    expect(rpcError({ code: -32602, message: 'Unknown tool: nope', data: { name: 'nope' } }, 200)).toEqual({
       kind: 'rpc',
       message: 'Unknown tool: nope',
       code: -32602,
+      status: 200,
       data: { name: 'nope' },
     });
   });
 
   it('leaves data out when there is none', () => {
-    expect(rpcError({ code: -32601, message: 'Method not found' })).toEqual({ kind: 'rpc', message: 'Method not found', code: -32601 });
+    expect(rpcError({ code: -32601, message: 'Method not found' }, 404)).toEqual({ kind: 'rpc', message: 'Method not found', code: -32601, status: 404 });
   });
 
   it('lists the versions a server supports when it refuses ours', () => {
     const error = { code: -32022, message: 'Unsupported protocol version', data: { supported: ['2025-11-25', '2025-06-18'], requested: '2026-07-28' } };
 
-    expect(rpcError(error)).toEqual({
+    expect(rpcError(error, 400)).toEqual({
       kind: 'version_unsupported',
       message: 'Unsupported protocol version',
       supported: ['2025-11-25', '2025-06-18'],
@@ -85,7 +86,7 @@ describe('rpcError', () => {
     ['no list', { requested: '2026-07-28' }],
     ['a list that is not an array', { supported: '2025-11-25' }],
   ])('lists nothing when the refusal has %s', (_label, data) => {
-    expect(rpcError({ code: -32022, message: 'Unsupported protocol version', data })).toEqual({
+    expect(rpcError({ code: -32022, message: 'Unsupported protocol version', data }, 400)).toEqual({
       kind: 'version_unsupported',
       message: 'Unsupported protocol version',
       supported: [],
@@ -95,6 +96,6 @@ describe('rpcError', () => {
   it('keeps only the versions that are strings', () => {
     const error = { code: -32022, message: 'x', data: { supported: ['2025-11-25', 20250618, null, '2025-03-26'] } };
 
-    expect(rpcError(error)).toMatchObject({ supported: ['2025-11-25', '2025-03-26'] });
+    expect(rpcError(error, 400)).toMatchObject({ supported: ['2025-11-25', '2025-03-26'] });
   });
 });

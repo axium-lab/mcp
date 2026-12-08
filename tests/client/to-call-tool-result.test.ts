@@ -53,24 +53,24 @@ describe('toCallToolResult — a call that did not', () => {
   });
 
   it('passes on what the server itself answered', () => {
-    expect(failed({ kind: 'rpc', message: 'Unknown tool: query_acounts', code: -32602 })).toEqual(
+    expect(failed({ kind: 'rpc', message: 'Unknown tool: query_acounts', code: -32602, status: 200 })).toEqual(
       asError('The server returned an error: Unknown tool: query_acounts'),
     );
   });
 
   it('leaves the code and the data of a server error out', () => {
-    const result = failed({ kind: 'rpc', message: 'Invalid params', code: -32602, data: { stack: 'at /srv/app/tools.js:12' } });
+    const result = failed({ kind: 'rpc', message: 'Invalid params', code: -32602, status: 200, data: { stack: 'at /srv/app/tools.js:12' } });
 
     expect(JSON.stringify(result)).not.toMatch(/32602|stack|tools\.js/);
   });
 
   it('cuts a long server message short', () => {
-    const result = failed({ kind: 'rpc', message: 'x'.repeat(5000), code: -32603 });
+    const result = failed({ kind: 'rpc', message: 'x'.repeat(5000), code: -32603, status: 200 });
 
     expect(result).toEqual(asError(`The server returned an error: ${'x'.repeat(2000)}…[truncated]`));
   });
 
   it('has a sentence for a server error without a message', () => {
-    expect(failed({ kind: 'rpc', message: '  ', code: -32603 })).toEqual(asError('The server returned an error.'));
+    expect(failed({ kind: 'rpc', message: '  ', code: -32603, status: 200 })).toEqual(asError('The server returned an error.'));
   });
 });

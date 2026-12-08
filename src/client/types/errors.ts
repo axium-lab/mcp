@@ -35,8 +35,11 @@ export type ClientError =
   | { kind: 'protocol'; message: string }
   /** The server does not speak the protocol version it was asked in. */
   | { kind: 'version_unsupported'; message: string; supported: string[] }
-  /** The server understood the request and answered with an error of its own. */
-  | { kind: 'rpc'; message: string; code: number; data?: unknown };
+  /**
+   * The server understood the request and answered with an error of its own. `status` is
+   * the HTTP status the error came with: most servers send 200, some a 4xx or 5xx.
+   */
+  | { kind: 'rpc'; message: string; code: number; status: number; data?: unknown };
 
 export type ClientErrorKind = ClientError['kind'];
 

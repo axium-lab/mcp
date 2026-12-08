@@ -29,8 +29,8 @@ export function unauthorizedError(status: 401 | 403, wwwAuthenticate: string | n
   return error;
 }
 
-/** The error a server sent back inside a JSON-RPC response. */
-export function rpcError(error: JsonRpcErrorObject): ClientError {
+/** The error a server sent back inside a JSON-RPC response, under the HTTP status `status`. */
+export function rpcError(error: JsonRpcErrorObject, status: number): ClientError {
   if (error.code === ERROR_CODE.UNSUPPORTED_PROTOCOL_VERSION) {
     const listed = isRecord(error.data) && Array.isArray(error.data.supported) ? error.data.supported : [];
     const supported = listed.filter((version): version is string => typeof version === 'string');
@@ -38,6 +38,6 @@ export function rpcError(error: JsonRpcErrorObject): ClientError {
   }
 
   return error.data === undefined
-    ? { kind: 'rpc', message: error.message, code: error.code }
-    : { kind: 'rpc', message: error.message, code: error.code, data: error.data };
+    ? { kind: 'rpc', message: error.message, code: error.code, status }
+    : { kind: 'rpc', message: error.message, code: error.code, status, data: error.data };
 }

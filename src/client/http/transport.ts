@@ -316,7 +316,7 @@ type EventDetails =
 function judge(response: Response, ok: boolean, answer: JsonRpcResponse | undefined, text: string): Sent {
   const { status, headers } = response;
 
-  if (answer !== undefined && 'error' in answer) return { ok: false, error: rpcError(answer.error) };
+  if (answer !== undefined && 'error' in answer) return { ok: false, error: rpcError(answer.error, status) };
   if (answer !== undefined && ok) return { ok: true, status, headers, result: answer.result };
   if (ok) {
     return { ok: false, error: { kind: 'protocol', message: 'The server did not answer the request with a JSON-RPC response' } };

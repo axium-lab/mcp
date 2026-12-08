@@ -7,7 +7,10 @@ import { json, result, sse, stubFetch } from '../helpers.js';
 const URL_ = 'https://mcp.example.com/mcp';
 const VERSION = '2026-07-28';
 
-const client = (fetch: typeof globalThis.fetch, options: Partial<McpClientOptions> = {}) => createClient({ url: URL_, fetch, ...options });
+// Told the version, so that these tests are about 2026-07-28 alone. What the client does
+// when it is not told is in detect.test.ts.
+const client = (fetch: typeof globalThis.fetch, options: Partial<McpClientOptions> = {}) =>
+  createClient({ url: URL_, fetch, protocolVersion: VERSION, ...options });
 
 const meta = (extra: object = {}) => ({
   'io.modelcontextprotocol/protocolVersion': VERSION,
@@ -29,7 +32,7 @@ describe('createClient', () => {
 
   it('is not changed by changing the options afterwards', async () => {
     const { fetch, requests } = stubFetch([json(result(1, { tools: [] }))]);
-    const options: McpClientOptions = { url: URL_, fetch };
+    const options: McpClientOptions = { url: URL_, fetch, protocolVersion: VERSION };
     const made = createClient(options);
 
     options.url = 'https://elsewhere.example.net/mcp';
