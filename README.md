@@ -15,6 +15,9 @@ server, and answer MCP clients.**
     <li><a href="#about-the-project"> ➤ About The Project</a></li>
     <li><a href="#entry-points"> ➤ Entry Points</a></li>
     <li><a href="#protocol-versions"> ➤ Protocol Versions</a></li>
+    <li><a href="#client"> ➤ Client</a></li>
+    <li><a href="#server"> ➤ Server</a></li>
+    <li><a href="#gateway"> ➤ A Gateway: Both Halves Together</a></li>
     <li><a href="#types"> ➤ Types</a></li>
     <li><a href="#roadmap"> ➤ Roadmap</a></li>
     <li><a href="#development"> ➤ Development</a></li>
@@ -28,8 +31,8 @@ server, and answer MCP clients.**
 <!-- ABOUT THE PROJECT -->
 <h2 id="about-the-project"> :pencil: About The Project</h2>
 
-> **Work in progress.** Nothing is published yet. The shared types are in place; the client and the
-> server are not written.
+> **Not published yet.** The client and the server are written and tested; the first release is
+> pending.
 
 <p align="justify">
   Built for gateways and anything else that sits between MCP clients and MCP servers. Neither side
@@ -39,6 +42,16 @@ server, and answer MCP clients.**
 
 <p align="justify">
   Isomorphic (Node, Bun, Deno, edge, browser) with no runtime dependencies.
+</p>
+
+```
+MCP client (Claude…) ──▶ ./server ──▶ YOUR CODE ──▶ ./client ──▶ MCP server (Salesforce…)
+```
+
+<p align="justify">
+  It is a library, not a framework: it opens no port, registers no handlers and knows nothing about
+  authentication, permissions or which tools you expose. It reads and writes MCP; what happens in
+  between is yours.
 </p>
 
 ![-----------------------------------------------------](.github/assets/rainbow.png)
@@ -64,6 +77,297 @@ server, and answer MCP clients.**
 | `2025-06-18` | yes |
 | `2025-03-26` | yes |
 | `2024-11-05` | no: it uses the older HTTP+SSE transport |
+
+Both halves speak all four. `2026-07-28` has no handshake and no session: every request stands
+alone. The three `2025` versions start with an `initialize` handshake, which this package does on
+its own on the client side and answers without opening a session on the server side.
+
+Only tools are covered. Prompts, resources, server-to-client notifications and the `stdio`
+transport are not.
+
+![-----------------------------------------------------](.github/assets/rainbow.png)
+
+<!-- CLIENT -->
+<h2 id="client"> :telephone_receiver: Client</h2>
+
+```ts
+import { createClient, toCallToolResult } from '@axium-lab/mcp/client';
+
+const client = createClient({
+  url: 'https://mcp.example.com/mcp',
+  headers: () => ({ authorization: `Bearer ${token}` }),
+});
+
+const server = await client.discover();
+const tools = await client.listTools();
+const called = await client.callTool('create_issue', { summary: 'Printer on fire' });
+```
+
+`createClient` is configuration and nothing else: it holds no connection and remembers nothing
+between calls, so it can be created once or on every request.
+
+### Methods
+
+| Method | Resolves to | What it does |
+|---|---|---|
+| `discover(options?)` | `ServerDescription` | Who the server is, what it offers and which version to talk to it in |
+| `listTools(options?)` | `ToolList` | Every tool, across all the server's pages |
+| `callTool(name, args?, options?)` | `CallToolResult \| InputRequiredResult` | Runs a tool |
+
+Every method resolves to a `ClientResult` and never throws for a failure it can expect:
+
+```ts
+if (called.ok) {
+  called.value;      // the result
+} else {
+  called.error.kind; // 'timeout', 'unauthorized', 'rpc'…
+}
+called.timing.ms;
+```
+
+A tool that ran and failed is still `ok: true`, with `isError` set in the value. `ok: false` means
+the server could not be talked to.
+
+`listTools` leaves out any tool that is malformed and reports it in `warnings`; a page that fails,
+fails the whole call. It also returns the server's `ttlMs` and `cacheScope` when it gives them.
+
+### Options
+
+| Option | Default | What it is |
+|---|---|---|
+| `url` | required | The server's MCP endpoint, `http:` or `https:` |
+| `protocolVersion` | found out on every call | The version the server speaks, as `discover()` reported it |
+| `headers` | none | A function called before each request, usually for `authorization` |
+| `clientInfo` | none | The name and version the client introduces itself with |
+| `timeoutMs` | 30 s | For one call to a method, every request of it included |
+| `maxResponseBytes` | 10 MiB | For one response, counted after decompression |
+| `approveUrl` | none | Called before connecting to the URL and to every redirect |
+| `fetch` | the platform's | Replaces `fetch` |
+| `onEvent` | none | Told about every HTTP request, for logs and traces |
+| `traceId` | a random UUID | Stamped on every event; not sent to the server |
+
+Every method also takes `signal` and `timeoutMs` for that call. `listTools` takes `maxPages`
+(default 20). `callTool` takes `capabilities`, `inputResponses`, `requestState` and `tool`.
+
+### Finding out the version
+
+Store `protocolVersion` from `discover()` and pass it to `createClient`. Without it the client
+tries `2026-07-28` first and falls back to the `2025` handshake only when the server shows it did
+not understand the request, never when the tool may already have run. That works, and costs a
+request on every call.
+
+### When the server needs input
+
+Since `2026-07-28` a server can stop a call to ask the user something. The client carries the
+question out and the answer back; it does not answer it:
+
+```ts
+const capabilities = { elicitation: {} };
+const first = await client.callTool('delete_file', { path }, { capabilities });
+
+if (first.ok && first.value.resultType === 'input_required') {
+  const { inputRequests, requestState } = first.value;
+  const inputResponses = await askTheUser(inputRequests);
+
+  await client.callTool('delete_file', { path }, { capabilities, inputResponses, requestState });
+}
+```
+
+A server only asks when `capabilities` says the answer can be given. Against a `2025` server
+nothing is declared, so it never asks.
+
+### Errors
+
+| `error.kind` | What happened | Also carries |
+|---|---|---|
+| `timeout` | No complete answer within `timeoutMs` | |
+| `network` | The server could not be reached, or the connection broke | |
+| `aborted` | The caller's `signal` cancelled the call | |
+| `url_not_approved` | `approveUrl` refused the URL or a redirect | |
+| `headers_failed` | The `headers` function threw or returned something else | |
+| `too_large` | The answer is bigger than `maxResponseBytes` | `limit` |
+| `unauthorized` | The server answered 401 or 403 | `status`, `resourceMetadata`, `scope`, `challenge` |
+| `http` | Any other HTTP status that is not an MCP answer | `status` |
+| `protocol` | The server answered something that is not valid MCP | |
+| `version_unsupported` | The server does not speak the version it was asked in | `supported` |
+| `rpc` | The server answered with an error of its own | `code`, `status`, `data` |
+
+`error.message` is for logs: it can name hosts and quote the server. To hand a model something
+whatever happened, use `toCallToolResult`:
+
+```ts
+return toCallToolResult(await client.callTool(name, args));
+```
+
+A call that worked gives its value back untouched. One that did not becomes a `CallToolResult`
+with `isError` and a fixed sentence per kind of failure. Only `rpc` quotes the server's own
+message, cut to 2,000 characters, because the model needs it to correct itself.
+
+### What it protects against
+
+| The risk | What the client does |
+|---|---|
+| A redirect sends the request to an internal address | Redirects are followed by hand, 307 and 308 only, at most 5; `approveUrl` sees every hop |
+| Your credentials follow a redirect to another site | Your headers and the session are dropped for good once the origin changes |
+| A huge or endless answer, or a zip bomb | Byte cap counted after decompression; the request is aborted as soon as it crosses it |
+| A server that keeps handing out pages of tools | `maxPages` |
+| A tool runs twice while finding out the version | The fallback only happens when the server certainly ran nothing |
+| The model reads internal hostnames in an error | `toCallToolResult` gives it a fixed sentence |
+
+### Events
+
+`onEvent` receives one `request` event before each HTTP request and a `response` or an `error`
+after it, with `traceId`, `callId`, `seq`, the MCP `method`, the `tool`, the `url`, the status, the
+bytes and the milliseconds. Events never carry header values or bodies.
+
+![-----------------------------------------------------](.github/assets/rainbow.png)
+
+<!-- SERVER -->
+<h2 id="server"> :satellite_antenna: Server</h2>
+
+```ts
+import { createServer } from '@axium-lab/mcp/server';
+
+// Once. Configuration only.
+const mcp = createServer({ allowOrigin: (origin) => allowed.has(origin) });
+
+// On every request, after your own authentication. Here with Express:
+app.all('/mcp', async (req, res) => {
+  const msg = mcp.parse({ method: req.method, headers: req.headers, body: req.body });
+
+  const response = await answer(msg);
+  res.status(response.status).set(response.headers);
+  return response.body === undefined ? res.end() : res.json(response.body);
+});
+
+async function answer(msg) {
+  switch (msg.kind) {
+    case 'response':   return msg.response; // nothing for you to decide
+    case 'discover':   return msg.respond({ serverInfo: { name: 'acme', version: '1.0.0' } });
+    case 'list_tools': return msg.respond({ tools: await loadTools() });
+    case 'call_tool':  return msg.respond(await run(msg.name, msg.arguments));
+  }
+}
+```
+
+`parse` takes plain data (the HTTP method, the headers and the body **already parsed as JSON**) and
+returns a message. It never throws and never waits. `msg.respond(…)` and `msg.error(…)` return the
+HTTP response to send, in the format of the version the client speaks.
+
+### Messages
+
+| `msg.kind` | The client wants | It carries | `respond` takes |
+|---|---|---|---|
+| `response` | something the server answers alone | `response` | |
+| `discover` | to know who the server is | | `{ serverInfo, instructions?, ttlMs?, cacheScope? }` |
+| `list_tools` | the tools, or one more page | `cursor?` | `{ tools, nextCursor?, ttlMs?, cacheScope? }` |
+| `call_tool` | to run a tool | `name`, `arguments`, `inputResponses?`, `requestState?` | a `CallToolResult` or an `InputRequiredResult` |
+
+Every message but `response` also carries `protocolVersion`, the client's `capabilities`, its
+`clientInfo` when it introduces itself, and `error({ code, message, data? })`:
+
+```ts
+if (!tool) return msg.error({ code: -32602, message: `Unknown tool: ${msg.name}` });
+```
+
+A tool that ran and failed is a result too: `respond({ content, isError: true })`. `error` is for a
+call that could not be made.
+
+`ttlMs` and `cacheScope` say for how long, and for whom, the client may reuse the answer. They
+default to `0` and `'private'`: do not reuse it, do not share it.
+
+### What it answers on its own
+
+All of this arrives as `kind: 'response'`, ready to send:
+
+| The request | The answer |
+|---|---|
+| An `Origin` that `allowOrigin` does not accept | 403 |
+| GET, DELETE or anything that is not POST | 405 |
+| A body that is not one JSON-RPC message, or a batch | 400 |
+| A notification | 202 |
+| A protocol version it does not speak | 400, naming the ones it does |
+| Headers that disagree with the body, or a required one missing (`2026-07-28`) | 400 |
+| `_meta` without the version or the client capabilities (`2026-07-28`) | 400 |
+| Parameters of the wrong type | an invalid-params error |
+| A method that is not about tools | a method-not-found error |
+| `ping` (`2025`) | an empty result |
+
+### Options
+
+| Option | Default | What it is |
+|---|---|---|
+| `allowOrigin` | no origin is allowed | Says whether a browser page from this origin may talk to the server |
+| `protocolVersions` | all four | The protocol versions to speak |
+
+A request without an `Origin` header does not come from a browser page and is let through. One
+with an `Origin` is refused unless `allowOrigin` returns `true` for it.
+
+### Clients of 2025
+
+Both kinds of client are served on the same endpoint. Since nothing is remembered, each request is
+told apart by how it opens: one whose header names `2026-07-28`, or whose body carries a version in
+`_meta`, is a `2026-07-28` request; anything else, `initialize` included, comes from a `2025`
+client.
+
+- **The handshake arrives as a `discover` message.** `initialize` asks what `server/discover`
+  asks, so your code answers both the same way. No session is opened.
+- **`capabilities` is empty on `list_tools` and `call_tool`.** The client declared them in a
+  handshake nobody remembers. So there is no asking for input: an `InputRequiredResult` given to
+  `respond` becomes an error.
+- **A result is sent as it is.** Content the client's version does not know, such as a
+  `resource_link` in `2025-03-26`, is not removed or converted.
+- **A request is not checked for having been greeted first.**
+
+### What is left to you
+
+- **Authentication.** Check the credentials before calling `parse`.
+- **Reading the body.** `parse` takes it parsed; a body that is not JSON is yours to refuse.
+- **Which tools exist.** The server does not know them: an unknown tool is `msg.error(…)`.
+- **The arguments.** They are not checked against the tool's `inputSchema`.
+- **`Mcp-Param-*` headers.** Checking them against the body needs the tool's schema, which `parse`
+  does not have.
+
+![-----------------------------------------------------](.github/assets/rainbow.png)
+
+<!-- GATEWAY -->
+<h2 id="gateway"> :twisted_rightwards_arrows: A Gateway: Both Halves Together</h2>
+
+What the client returns fits what the server takes, so passing a call on is a few lines:
+
+```ts
+const upstream = createClient({ url, protocolVersion, headers });
+
+switch (msg.kind) {
+  case 'response':
+    return msg.response;
+
+  case 'discover':
+    return msg.respond({ serverInfo: { name: 'my-gateway', version: '1.0.0' } });
+
+  case 'list_tools': {
+    const listed = await upstream.listTools();
+    return listed.ok ? msg.respond(listed.value) : msg.error({ code: -32603, message: 'Upstream failed' });
+  }
+
+  case 'call_tool': {
+    const called = await upstream.callTool(msg.name, msg.arguments, {
+      capabilities: msg.capabilities,
+      inputResponses: msg.inputResponses,
+      requestState: msg.requestState,
+    });
+    if (!called.ok && called.error.kind === 'rpc') return msg.error(called.error);
+    return msg.respond(toCallToolResult(called));
+  }
+}
+```
+
+- **The versions on each side are independent.** A `2025-03-26` client can be served from a
+  `2026-07-28` upstream, and the other way round.
+- **Passing `msg.capabilities` on** is what lets the upstream ask the user for input only when the
+  client at the other end can answer.
+- **An `rpc` error is passed on with its code**; `msg.error` copies `code`, `message` and `data`
+  and nothing else. Any other failure becomes a tool result with a fixed sentence.
 
 ![-----------------------------------------------------](.github/assets/rainbow.png)
 
@@ -125,6 +429,8 @@ The plan is to send the call first and greet only when the server asks for it:
 - A server that does use sessions refuses the call, and the client falls back to the handshake.
 - `discover()` will report whether the server opens a session, so the caller can store it next to
   `protocolVersion` and the client can skip the attempt that would be refused.
+
+The server half already answers a `2025` call that was not greeted first.
 
 This steps outside the `2025` specifications, which say a client must initialize first, so it will
 be documented as a deliberate trade-off when it lands.
