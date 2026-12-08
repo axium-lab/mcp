@@ -152,7 +152,7 @@ describe('discover', () => {
     ['a capability that is not an object', { ...discovered, capabilities: { tools: true } }, 'result.capabilities.tools must be an object'],
     ['instructions that are not a string', { ...discovered, instructions: ['a'] }, 'result.instructions must be a string'],
     ['a _meta that is not an object', { ...discovered, _meta: 'x' }, 'result._meta must be an object'],
-    ['a server info without a version', { ...discovered, _meta: { 'io.modelcontextprotocol/serverInfo': { name: 'mock' } } }, 'result._meta serverInfo: implementation.version is required'],
+    ['a server info without a version', { ...discovered, _meta: { 'io.modelcontextprotocol/serverInfo': { name: 'mock' } } }, 'serverInfo: implementation.version is required'],
   ])('calls it a protocol error when the result has %s', async (_label, value, reason) => {
     const { fetch } = stubFetch([json(result(1, value))]);
 

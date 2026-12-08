@@ -16,6 +16,7 @@ server, and answer MCP clients.**
     <li><a href="#entry-points"> ➤ Entry Points</a></li>
     <li><a href="#protocol-versions"> ➤ Protocol Versions</a></li>
     <li><a href="#types"> ➤ Types</a></li>
+    <li><a href="#roadmap"> ➤ Roadmap</a></li>
     <li><a href="#development"> ➤ Development</a></li>
     <li><a href="#releasing"> ➤ Releasing</a></li>
     <li><a href="#license"> ➤ License</a></li>
@@ -100,6 +101,33 @@ A few things worth knowing:
   not answer them.
 - **Deprecated capabilities are still typed** (`roots`, `sampling`, `logging`, marked
   `@deprecated`), because older clients and servers still send them.
+
+![-----------------------------------------------------](.github/assets/rainbow.png)
+
+<!-- ROADMAP -->
+<h2 id="roadmap"> :world_map: Roadmap</h2>
+
+**Fewer requests per call to a `2025` server.**
+
+The client keeps nothing between calls. Protocol versions before `2026-07-28` start with an
+`initialize` handshake, so today every call to one of those servers is a whole conversation:
+
+| The server | Requests per call today |
+|---|---|
+| speaks `2026-07-28` | 1 |
+| speaks a `2025` version and opens no session | 3: `initialize`, `notifications/initialized`, the call |
+| speaks a `2025` version and opens a session | 4: the same, plus a `DELETE` to close it |
+
+The plan is to send the call first and greet only when the server asks for it:
+
+- A `2025` server that opens no session cannot tell whether it was greeted, and answers the call
+  on its own. That makes it **1 request**.
+- A server that does use sessions refuses the call, and the client falls back to the handshake.
+- `discover()` will report whether the server opens a session, so the caller can store it next to
+  `protocolVersion` and the client can skip the attempt that would be refused.
+
+This steps outside the `2025` specifications, which say a client must initialize first, so it will
+be documented as a deliberate trade-off when it lands.
 
 ![-----------------------------------------------------](.github/assets/rainbow.png)
 
