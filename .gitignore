@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+*.log
+.DS_Store
+.env
+.env.*
+
+# Local design notes, not part of the package.
+/*.html
+
+CLAUDE.md
+.claude/settings.local.json
