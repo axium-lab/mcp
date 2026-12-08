@@ -18,6 +18,12 @@ export function headerValues(headers: WireRequest['headers'], name: string): str
   return values;
 }
 
+/** The value of a header that must be there exactly once, or undefined when it is not. */
+export function singleHeader(headers: WireRequest['headers'], name: string): string | undefined {
+  const values = headerValues(headers, name);
+  return values.length === 1 ? values[0] : undefined;
+}
+
 export function jsonResponse(status: number, body: JsonRpcResponse): WireResponse {
   return { status, headers: { 'content-type': 'application/json' }, body: { ...body } };
 }

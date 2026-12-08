@@ -1,14 +1,23 @@
 import { ERROR_CODE, failure, readMessage, type RequestId } from '../protocol/jsonrpc.js';
+import { eraOf, PROTOCOL_VERSIONS, type ProtocolVersion } from '../protocol/versions.js';
 import type { ResponseMessage, ServerMessage } from './types/messages.js';
 import type { McpServer, McpServerOptions } from './types/server.js';
 import type { WireRequest, WireResponse } from './types/wire.js';
+import { readSender } from './versions/modern.js';
 import { emptyResponse, headerValues, jsonResponse } from './wire.js';
 
 export function createServer(options: McpServerOptions = {}): McpServer {
-  return { parse: (request) => parse(options, request) };
+  const supported = supportedVersions(options);
+  return { parse: (request) => parse(options, supported, request) };
 }
 
-function parse(options: McpServerOptions, request: WireRequest): ServerMessage {
+/** Newest first, whatever the order they were given in. The 2025 versions are not spoken yet. */
+function supportedVersions(options: McpServerOptions): ProtocolVersion[] {
+  const wanted = options.protocolVersions ?? PROTOCOL_VERSIONS;
+  return PROTOCOL_VERSIONS.filter((version) => wanted.includes(version) && eraOf(version) === 'modern');
+}
+
+function parse(options: McpServerOptions, supported: readonly ProtocolVersion[], request: WireRequest): ServerMessage {
   // Before anything else: a page that may not talk to the server learns nothing from it.
   const origins = headerValues(request.headers, 'origin');
   if (origins.length > 0 && !isAllowed(options, origins)) {
@@ -28,8 +37,11 @@ function parse(options: McpServerOptions, request: WireRequest): ServerMessage {
     case 'response':
       // The server never asks the client anything, so there is nothing to answer.
       return refuse(400, ERROR_CODE.INVALID_REQUEST, 'Invalid request: this server sends no requests to answer');
-    case 'request':
+    case 'request': {
+      const sender = readSender(supported, request.headers, read.message);
+      if (!sender.ok) return answer(sender.response);
       return refuse(404, ERROR_CODE.METHOD_NOT_FOUND, 'Method not found', read.message.id);
+    }
   }
 }
 

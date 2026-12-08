@@ -113,10 +113,43 @@ describe('parse — envelope', () => {
   });
 });
 
-describe('parse — methods', () => {
-  it('answers a method it does not know with a 404 under the id of the request', () => {
-    const body = { jsonrpc: '2.0', id: 'abc', method: 'resources/list' };
+describe('parse — requests', () => {
+  const headers = { 'mcp-protocol-version': '2026-07-28', 'mcp-method': 'resources/list' };
+  const _meta = { 'io.modelcontextprotocol/protocolVersion': '2026-07-28', 'io.modelcontextprotocol/clientCapabilities': {} };
+  const body = { jsonrpc: '2.0', id: 'abc', method: 'resources/list', params: { _meta } };
 
-    expect(answerTo({ body })).toEqual(refusal(404, -32601, 'Method not found', 'abc'));
+  it('answers a method it does not know with a 404 under the id of the request', () => {
+    expect(answerTo({ headers, body })).toEqual(refusal(404, -32601, 'Method not found', 'abc'));
+  });
+
+  it('refuses a request without the protocol headers before looking at its method', () => {
+    expect(answerTo({ body })).toEqual(refusal(400, -32020, 'The MCP-Protocol-Version header is required, once', 'abc'));
+  });
+
+  it('refuses a request whose body lacks what every request must carry', () => {
+    const bare = { jsonrpc: '2.0', id: 'abc', method: 'resources/list' };
+
+    expect(answerTo({ headers, body: bare })).toEqual(refusal(400, -32602, 'params._meta is required and must be an object', 'abc'));
+  });
+});
+
+describe('parse — protocol versions', () => {
+  function supportedBy(options?: McpServerOptions): unknown {
+    const response = answerTo({ headers: { 'mcp-protocol-version': '1900-01-01' } }, options);
+    return (response.body?.error as { data: unknown }).data;
+  }
+
+  it('speaks 2026-07-28 by default', () => {
+    expect(supportedBy()).toEqual({ supported: ['2026-07-28'], requested: '1900-01-01' });
+  });
+
+  it('speaks no version when protocolVersions is empty', () => {
+    expect(supportedBy({ protocolVersions: [] })).toEqual({ supported: [], requested: '1900-01-01' });
+  });
+
+  it('ignores a version in protocolVersions that it does not know', () => {
+    const options = { protocolVersions: ['2026-07-28', '2030-01-01'] } as unknown as McpServerOptions;
+
+    expect(supportedBy(options)).toEqual({ supported: ['2026-07-28'], requested: '1900-01-01' });
   });
 });

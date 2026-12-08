@@ -1,5 +1,6 @@
 import { encodeHeaderValue, HEADER, nameSource, paramHeaderValues, readParamHeaders } from '../../protocol/headers.js';
 import { request } from '../../protocol/jsonrpc.js';
+import { META } from '../../protocol/meta.js';
 import { type Checked, isRecord, parseTool } from '../../protocol/validate.js';
 import { PROTOCOL_VERSIONS } from '../../protocol/versions.js';
 import type { ClientCapabilities } from '../../types/capabilities.js';
@@ -12,13 +13,6 @@ import { collectTools, protocol, readCallToolResult, readServer } from './common
 
 // How a server is talked to since 2026-07-28: no handshake and no session. Every request
 // stands alone and says, in `_meta`, which version it speaks and what the client can do.
-
-const META = {
-  PROTOCOL_VERSION: 'io.modelcontextprotocol/protocolVersion',
-  CLIENT_CAPABILITIES: 'io.modelcontextprotocol/clientCapabilities',
-  CLIENT_INFO: 'io.modelcontextprotocol/clientInfo',
-  SERVER_INFO: 'io.modelcontextprotocol/serverInfo',
-} as const;
 
 // -------------------------------------------------------------- one request --
 

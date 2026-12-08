@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { failure } from '../../src/protocol/jsonrpc.js';
-import { emptyResponse, headerValues, jsonResponse } from '../../src/server/wire.js';
+import { emptyResponse, headerValues, jsonResponse, singleHeader } from '../../src/server/wire.js';
 
 describe('headerValues', () => {
   it('returns nothing for a header that is absent', () => {
@@ -32,6 +32,20 @@ describe('headerValues', () => {
 
   it('does not take a header for another whose name it starts', () => {
     expect(headerValues({ 'mcp-method-extra': 'tools/call' }, 'mcp-method')).toEqual([]);
+  });
+});
+
+describe('singleHeader', () => {
+  it('returns the value of a header that is there once', () => {
+    expect(singleHeader({ 'Mcp-Method': 'tools/list' }, 'mcp-method')).toBe('tools/list');
+  });
+
+  it('returns undefined for a header that is absent', () => {
+    expect(singleHeader({}, 'mcp-method')).toBeUndefined();
+  });
+
+  it('returns undefined for a header that is there twice', () => {
+    expect(singleHeader({ 'mcp-method': ['tools/list', 'tools/call'] }, 'mcp-method')).toBeUndefined();
   });
 });
 
