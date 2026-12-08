@@ -80,6 +80,13 @@ describe('readSender — protocol version', () => {
     expect(read({ headers: { 'mcp-protocol-version': requested } })).toEqual(refusal(-32022, 'Unsupported protocol version', data));
   });
 
+  it('refuses a version of 2025 the server speaks, and names it among the supported', () => {
+    const outcome = readSender(['2026-07-28', '2025-11-25'], { ...HEADERS, 'mcp-protocol-version': '2025-11-25' }, request(1, 'tools/list', { _meta: META }));
+    const data = { supported: ['2026-07-28', '2025-11-25'], requested: '2025-11-25' };
+
+    expect(outcome).toEqual(refusal(-32022, 'Unsupported protocol version', data));
+  });
+
   it('refuses an unsupported version before looking at the body', () => {
     const outcome = read({ headers: { 'mcp-protocol-version': '2025-11-25' }, params: {} });
 

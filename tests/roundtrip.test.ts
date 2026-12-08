@@ -46,7 +46,7 @@ describe('client and server — discover', () => {
       ok: true,
       value: {
         protocolVersion: '2026-07-28',
-        supportedVersions: ['2026-07-28'],
+        supportedVersions: ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26'],
         capabilities: { tools: {} },
         serverInfo,
         instructions: 'Use with care.',

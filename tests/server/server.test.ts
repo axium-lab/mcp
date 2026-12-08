@@ -146,12 +146,19 @@ describe('parse — requests', () => {
 
 describe('parse — protocol versions', () => {
   function supportedBy(options?: McpServerOptions): unknown {
-    const response = answerTo({ headers: { 'mcp-protocol-version': '1900-01-01' } }, options);
+    const body = { ...REQUEST, params: { _meta: { 'io.modelcontextprotocol/protocolVersion': '1900-01-01' } } };
+    const response = answerTo({ headers: { 'mcp-protocol-version': '1900-01-01' }, body }, options);
     return (response.body?.error as { data: unknown }).data;
   }
 
-  it('speaks 2026-07-28 by default', () => {
-    expect(supportedBy()).toEqual({ supported: ['2026-07-28'], requested: '1900-01-01' });
+  it('speaks every version by default, newest first', () => {
+    expect(supportedBy()).toEqual({ supported: ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26'], requested: '1900-01-01' });
+  });
+
+  it('speaks the versions in protocolVersions, newest first whatever their order', () => {
+    const options: McpServerOptions = { protocolVersions: ['2025-06-18', '2026-07-28'] };
+
+    expect(supportedBy(options)).toEqual({ supported: ['2026-07-28', '2025-06-18'], requested: '1900-01-01' });
   });
 
   it('speaks no version when protocolVersions is empty', () => {
@@ -214,7 +221,7 @@ describe('discover', () => {
     expect(discover().respond({ serverInfo })).toEqual(
       result({
         resultType: 'complete',
-        supportedVersions: ['2026-07-28'],
+        supportedVersions: ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26'],
         capabilities: { tools: {} },
         ttlMs: 0,
         cacheScope: 'private',
@@ -233,7 +240,9 @@ describe('discover', () => {
     const first = discover().respond({ serverInfo }).body?.result as { supportedVersions: string[] };
     first.supportedVersions.push('tampered');
 
-    expect(discover().respond({ serverInfo }).body?.result).toMatchObject({ supportedVersions: ['2026-07-28'] });
+    expect(discover().respond({ serverInfo }).body?.result).toMatchObject({
+      supportedVersions: ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26'],
+    });
   });
 });
 

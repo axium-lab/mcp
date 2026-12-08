@@ -2,7 +2,7 @@ import { decodeHeaderValue, HEADER } from '../../protocol/headers.js';
 import { ERROR_CODE, failure, type JsonRpcRequest, type RequestId, success } from '../../protocol/jsonrpc.js';
 import { META } from '../../protocol/meta.js';
 import { isRecord, parseClientCapabilities, parseImplementation } from '../../protocol/validate.js';
-import type { ProtocolVersion } from '../../protocol/versions.js';
+import { eraOf, type ProtocolVersion } from '../../protocol/versions.js';
 import type { JsonObject } from '../../types/json.js';
 import type { CallToolResult, InputRequiredResult, InputResponses } from '../../types/results.js';
 import type {
@@ -124,7 +124,8 @@ export function readSender(
   const requested = singleHeader(headers, HEADER.PROTOCOL_VERSION);
   if (requested === undefined) return refuse(ERROR_CODE.HEADER_MISMATCH, 'The MCP-Protocol-Version header is required, once');
 
-  const protocolVersion = supported.find((version) => version === requested);
+  // A version of 2025 the server speaks is still not one a request like this can be made in.
+  const protocolVersion = supported.find((version) => version === requested && eraOf(version) === 'modern');
   if (protocolVersion === undefined) {
     return refuse(ERROR_CODE.UNSUPPORTED_PROTOCOL_VERSION, 'Unsupported protocol version', { supported: [...supported], requested });
   }
