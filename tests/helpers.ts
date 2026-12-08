@@ -1,3 +1,5 @@
+import { createServer, type McpServerOptions, type ServerMessage, type WireResponse } from '@axium-lab/mcp/server';
+
 /** What a stubbed `fetch` was asked for. */
 export interface Recorded {
   url: string;
@@ -67,3 +69,22 @@ export function hang(request: Recorded): Promise<Response> {
 }
 
 export const result = (id: number, value: object = {}) => ({ jsonrpc: '2.0', id, result: value });
+
+/** What a consumer of the server writes: the answer to each message. */
+export type Consumer = (message: Exclude<ServerMessage, { kind: 'response' }>) => WireResponse | Promise<WireResponse>;
+
+/**
+ * A `fetch` that hands each request to a server, which leaves its messages to `consumer`.
+ * It joins a client to the server half of this package with no network in between.
+ */
+export function serverFetch(consumer: Consumer, options?: McpServerOptions): { fetch: Fetch; requests: Recorded[] } {
+  const server = createServer(options);
+
+  return stubFetch(async ({ method, headers, body }) => {
+    const message = server.parse({ method, headers, body });
+    const response = message.kind === 'response' ? message.response : await consumer(message);
+
+    const text = response.body === undefined ? null : JSON.stringify(response.body);
+    return new Response(text, { status: response.status, headers: response.headers });
+  });
+}

@@ -2,40 +2,27 @@ import { describe, expect, it } from 'vitest';
 
 import type { Tool } from '@axium-lab/mcp';
 import { createClient, type McpClient, type McpClientOptions } from '@axium-lab/mcp/client';
-import { createServer, type McpServerOptions, type ServerMessage, type WireResponse } from '@axium-lab/mcp/server';
+import type { McpServerOptions } from '@axium-lab/mcp/server';
 
-import { stubFetch } from './helpers.js';
+import { type Consumer, serverFetch } from './helpers.js';
 
 // The two halves of the package talking to each other, with no network in between: the
 // client's `fetch` hands each request to the server's `parse`. Neither side is given a
 // request or a response written by hand, so each one checks the other.
-
-/** What a consumer of the server writes: the answer to each message. */
-type Handler = (message: Exclude<ServerMessage, { kind: 'response' }>) => WireResponse | Promise<WireResponse>;
 
 /**
  * A client whose requests are answered by a server that leaves its messages to `handler`.
  * Unless `options` says otherwise, the client is told the version, so it does not have to find out.
  */
 function connect(
-  handler: Handler,
+  handler: Consumer,
   options: Partial<McpClientOptions> = { protocolVersion: '2026-07-28' },
   serverOptions?: McpServerOptions,
 ): McpClient {
-  const server = createServer(serverOptions);
-
-  const { fetch } = stubFetch(async ({ method, headers, body }) => {
-    const message = server.parse({ method, headers, body });
-    const response = message.kind === 'response' ? message.response : await handler(message);
-
-    const text = response.body === undefined ? null : JSON.stringify(response.body);
-    return new Response(text, { status: response.status, headers: response.headers });
-  });
-
-  return createClient({ url: 'https://mcp.example/mcp', fetch, ...options });
+  return createClient({ url: 'https://mcp.example/mcp', fetch: serverFetch(handler, serverOptions).fetch, ...options });
 }
 
-const unexpected: Handler = (message) => message.error({ code: -32603, message: `Unexpected ${message.kind}` });
+const unexpected: Consumer = (message) => message.error({ code: -32603, message: `Unexpected ${message.kind}` });
 
 const ECHO: Tool = { name: 'echo', description: 'Says it back', inputSchema: { type: 'object', properties: { text: { type: 'string' } } } };
 
@@ -110,7 +97,7 @@ describe('client and server — listTools', () => {
 });
 
 describe('client and server — callTool', () => {
-  const echo: Handler = (message) => {
+  const echo: Consumer = (message) => {
     if (message.kind !== 'call_tool') return unexpected(message);
     return message.respond({ content: [{ type: 'text', text: `${message.name}: ${JSON.stringify(message.arguments)}` }] });
   };
@@ -188,7 +175,7 @@ describe('client and server — callTool', () => {
 
 describe('client and server — a gateway', () => {
   // client ──▶ gateway (server half) ──▶ upstream (client half) ──▶ the real server
-  function gateway(real: Handler): McpClient {
+  function gateway(real: Consumer): McpClient {
     const upstream = connect(real);
 
     return connect(async (message) => {
@@ -225,9 +212,9 @@ describe.each(LEGACY)('client and server — in %s', (protocolVersion) => {
   const serverInfo = { name: 'gateway', version: '1.2.3' };
 
   /** A consumer that does a little of everything, and counts the messages it is handed. */
-  function consumer(): { handler: Handler; seen: string[] } {
+  function consumer(): { handler: Consumer; seen: string[] } {
     const seen: string[] = [];
-    const handler: Handler = (message) => {
+    const handler: Consumer = (message) => {
       seen.push(`${message.kind} ${message.protocolVersion}`);
 
       switch (message.kind) {
@@ -277,7 +264,7 @@ describe.each(LEGACY)('client and server — in %s', (protocolVersion) => {
 });
 
 describe('client and server — finding out the version', () => {
-  const respond: Handler = (message) => {
+  const respond: Consumer = (message) => {
     if (message.kind === 'discover') return message.respond({ serverInfo: { name: 'gateway', version: '1' } });
     if (message.kind === 'call_tool') return message.respond({ content: [{ type: 'text', text: message.protocolVersion }] });
     return unexpected(message);

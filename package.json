@@ -64,6 +64,7 @@
     "test:compat": "MCP_COMPAT=1 vitest run"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "^2.4.0",
     "@types/node": "^22.20.7",
     "tsup": "^8.5.1",
     "typescript": "^5.9.3",
