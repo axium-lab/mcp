@@ -1,9 +1,9 @@
-import { ERROR_CODE, failure, readMessage, type RequestId } from '../protocol/jsonrpc.js';
+import { ERROR_CODE, failure, readMessage } from '../protocol/jsonrpc.js';
 import { eraOf, PROTOCOL_VERSIONS, type ProtocolVersion } from '../protocol/versions.js';
 import type { ResponseMessage, ServerMessage } from './types/messages.js';
 import type { McpServer, McpServerOptions } from './types/server.js';
 import type { WireRequest, WireResponse } from './types/wire.js';
-import { readSender } from './versions/modern.js';
+import { readRequest } from './versions/modern.js';
 import { emptyResponse, headerValues, jsonResponse } from './wire.js';
 
 export function createServer(options: McpServerOptions = {}): McpServer {
@@ -38,9 +38,8 @@ function parse(options: McpServerOptions, supported: readonly ProtocolVersion[],
       // The server never asks the client anything, so there is nothing to answer.
       return refuse(400, ERROR_CODE.INVALID_REQUEST, 'Invalid request: this server sends no requests to answer');
     case 'request': {
-      const sender = readSender(supported, request.headers, read.message);
-      if (!sender.ok) return answer(sender.response);
-      return refuse(404, ERROR_CODE.METHOD_NOT_FOUND, 'Method not found', read.message.id);
+      const message = readRequest(supported, request.headers, read.message);
+      return message.ok ? message.value : answer(message.response);
     }
   }
 }
@@ -61,6 +60,6 @@ function answer(response: WireResponse): ResponseMessage {
   return { kind: 'response', response };
 }
 
-function refuse(status: number, code: number, message: string, id?: RequestId): ResponseMessage {
-  return answer(jsonResponse(status, failure(id, code, message)));
+function refuse(status: number, code: number, message: string): ResponseMessage {
+  return answer(jsonResponse(status, failure(undefined, code, message)));
 }
