@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { Tool } from '@axium-lab/mcp';
 import { createClient, type McpClient, type McpClientOptions } from '@axium-lab/mcp/client';
-import { createServer, type ServerMessage, type WireResponse } from '@axium-lab/mcp/server';
+import { createServer, type McpServerOptions, type ServerMessage, type WireResponse } from '@axium-lab/mcp/server';
 
 import { stubFetch } from './helpers.js';
 
@@ -17,8 +17,12 @@ type Handler = (message: Exclude<ServerMessage, { kind: 'response' }>) => WireRe
  * A client whose requests are answered by a server that leaves its messages to `handler`.
  * Unless `options` says otherwise, the client is told the version, so it does not have to find out.
  */
-function connect(handler: Handler, options: Partial<McpClientOptions> = { protocolVersion: '2026-07-28' }): McpClient {
-  const server = createServer();
+function connect(
+  handler: Handler,
+  options: Partial<McpClientOptions> = { protocolVersion: '2026-07-28' },
+  serverOptions?: McpServerOptions,
+): McpClient {
+  const server = createServer(serverOptions);
 
   const { fetch } = stubFetch(async ({ method, headers, body }) => {
     const message = server.parse({ method, headers, body });
@@ -209,6 +213,113 @@ describe('client and server — a gateway', () => {
     expect(await client.callTool('query')).toMatchObject({
       ok: false,
       error: { kind: 'rpc', code: -32000, message: 'Rate limited', data: { after: 3 } },
+    });
+  });
+});
+
+// ------------------------------------------------------------------- 2025 --
+
+const LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26'] as const;
+
+describe.each(LEGACY)('client and server — in %s', (protocolVersion) => {
+  const serverInfo = { name: 'gateway', version: '1.2.3' };
+
+  /** A consumer that does a little of everything, and counts the messages it is handed. */
+  function consumer(): { handler: Handler; seen: string[] } {
+    const seen: string[] = [];
+    const handler: Handler = (message) => {
+      seen.push(`${message.kind} ${message.protocolVersion}`);
+
+      switch (message.kind) {
+        case 'discover':
+          return message.respond({ serverInfo, instructions: 'Use with care.' });
+        case 'list_tools':
+          return message.cursor === undefined
+            ? message.respond({ tools: [ECHO], nextCursor: 'second' })
+            : message.respond({ tools: [{ ...ECHO, name: 'echo_again' }] });
+        case 'call_tool':
+          return message.name === 'nope'
+            ? message.error({ code: -32602, message: 'Unknown tool: nope' })
+            : message.respond({ content: [{ type: 'text', text: `${message.name}: ${JSON.stringify(message.arguments)}` }] });
+      }
+    };
+    return { handler, seen };
+  }
+
+  it('tells the client who the server is, in the version it asked for', async () => {
+    const client = connect(consumer().handler, { protocolVersion });
+
+    expect(await client.discover()).toMatchObject({
+      ok: true,
+      value: { protocolVersion, supportedVersions: [protocolVersion], capabilities: { tools: {} }, serverInfo, instructions: 'Use with care.' },
+    });
+  });
+
+  it('pages through the tools', async () => {
+    const listed = await connect(consumer().handler, { protocolVersion }).listTools();
+
+    expect(listed.ok && listed.value.tools.map((tool) => tool.name)).toEqual(['echo', 'echo_again']);
+  });
+
+  it('runs a tool once, after greeting the server', async () => {
+    const { handler, seen } = consumer();
+    const called = await connect(handler, { protocolVersion }).callTool('búsqueda 🔎', { q: 'ñ' });
+
+    expect(called).toMatchObject({ ok: true, value: { resultType: 'complete', content: [{ type: 'text', text: 'búsqueda 🔎: {"q":"ñ"}' }] } });
+    expect(seen).toEqual([`discover ${protocolVersion}`, `call_tool ${protocolVersion}`]);
+  });
+
+  it('brings back an error of the consumer as an rpc error', async () => {
+    const called = await connect(consumer().handler, { protocolVersion }).callTool('nope');
+
+    expect(called).toMatchObject({ ok: false, error: { kind: 'rpc', code: -32602, message: 'Unknown tool: nope', status: 200 } });
+  });
+});
+
+describe('client and server — finding out the version', () => {
+  const respond: Handler = (message) => {
+    if (message.kind === 'discover') return message.respond({ serverInfo: { name: 'gateway', version: '1' } });
+    if (message.kind === 'call_tool') return message.respond({ content: [{ type: 'text', text: message.protocolVersion }] });
+    return unexpected(message);
+  };
+
+  it('settles on 2026-07-28 with a server that speaks everything', async () => {
+    expect(await connect(respond, {}).callTool('echo')).toMatchObject({ ok: true, value: { content: [{ text: '2026-07-28' }] } });
+  });
+
+  it('settles on the newest version of 2025 with a server that speaks only those', async () => {
+    const client = connect(respond, {}, { protocolVersions: ['2025-06-18', '2025-03-26'] });
+
+    expect(await client.discover()).toMatchObject({ ok: true, value: { protocolVersion: '2025-06-18' } });
+    expect(await client.callTool('echo')).toMatchObject({ ok: true, value: { content: [{ text: '2025-06-18' }] } });
+  });
+
+  it('fails a client told to speak 2025 with a server that speaks only 2026-07-28', async () => {
+    const client = connect(respond, { protocolVersion: '2025-11-25' }, { protocolVersions: ['2026-07-28'] });
+
+    expect(await client.callTool('echo')).toMatchObject({ ok: false, error: { kind: 'version_unsupported', supported: ['2026-07-28'] } });
+  });
+});
+
+describe('client and server — a gateway between versions', () => {
+  it('serves a client of 2025 from an upstream of 2026-07-28', async () => {
+    const upstream = connect((message) => {
+      return message.kind === 'call_tool' ? message.respond({ content: [{ type: 'text', text: 'done' }], structuredContent: { rows: 3 } }) : unexpected(message);
+    });
+    const client = connect(
+      async (message) => {
+        if (message.kind === 'discover') return message.respond({ serverInfo: { name: 'gateway', version: '1' } });
+        if (message.kind !== 'call_tool') return unexpected(message);
+
+        const called = await upstream.callTool(message.name, message.arguments, { capabilities: message.capabilities });
+        return called.ok ? message.respond(called.value) : unexpected(message);
+      },
+      { protocolVersion: '2025-03-26' },
+    );
+
+    expect(await client.callTool('query')).toMatchObject({
+      ok: true,
+      value: { content: [{ type: 'text', text: 'done' }], structuredContent: { rows: 3 } },
     });
   });
 });
