@@ -15,6 +15,7 @@ server, and answer MCP clients.**
     <li><a href="#about-the-project"> ➤ About The Project</a></li>
     <li><a href="#entry-points"> ➤ Entry Points</a></li>
     <li><a href="#protocol-versions"> ➤ Protocol Versions</a></li>
+    <li><a href="#types"> ➤ Types</a></li>
     <li><a href="#development"> ➤ Development</a></li>
     <li><a href="#releasing"> ➤ Releasing</a></li>
     <li><a href="#license"> ➤ License</a></li>
@@ -26,7 +27,8 @@ server, and answer MCP clients.**
 <!-- ABOUT THE PROJECT -->
 <h2 id="about-the-project"> :pencil: About The Project</h2>
 
-> **Work in progress.** Nothing is published yet and the entry points below are still empty.
+> **Work in progress.** Nothing is published yet. The shared types are in place; the client and the
+> server are not written.
 
 <p align="justify">
   Built for gateways and anything else that sits between MCP clients and MCP servers. Neither side
@@ -61,6 +63,43 @@ server, and answer MCP clients.**
 | `2025-06-18` | yes |
 | `2025-03-26` | yes |
 | `2024-11-05` | no: it uses the older HTTP+SSE transport |
+
+![-----------------------------------------------------](.github/assets/rainbow.png)
+
+<!-- TYPES -->
+<h2 id="types"> :label: Types</h2>
+
+```ts
+import type { Tool, CallToolResult, InputRequiredResult } from '@axium-lab/mcp';
+```
+
+The root entry exports types only, so importing it adds no code to a bundle. Names and fields follow
+the official MCP schema.
+
+| Group | Types |
+|---|---|
+| Identity | `Implementation`, `Icon` |
+| Tools | `Tool`, `ToolAnnotations` |
+| Content | `ContentBlock`: `TextContent`, `ImageContent`, `AudioContent`, `ResourceLink`, `EmbeddedResource`. Also `TextResourceContents`, `BlobResourceContents`, `Annotations` |
+| Results | `CallToolResult`, `InputRequiredResult`, `InputRequest`, `InputRequests`, `InputResponse`, `InputResponses` |
+| Capabilities | `ClientCapabilities`, `ServerCapabilities` |
+| Helpers | `JsonObject` |
+
+A few things worth knowing:
+
+- **One set of types covers every supported protocol version.** Fields that only newer versions
+  have (`title`, `outputSchema`, `icons`, `structuredContent`…) are optional, so a tool listed by a
+  `2025-03-26` server fits the same `Tool`.
+- **`resultType` tells the two results apart.** It is `'input_required'` on an
+  `InputRequiredResult`, and `'complete'` or absent on a `CallToolResult`: servers older than
+  `2026-07-28` do not send it, and the protocol says a missing one means complete.
+- **A plain `{ content, isError }` is a valid `CallToolResult`**, so the result of
+  [`@axium-lab/http-tools`](https://github.com/axium-lab/http-tools) can be used as one unchanged.
+- **Input requests and responses are carried, never read.** `InputRequest` is `{ method, params? }`
+  and `InputResponse` is any JSON object: this package passes them between the two sides and does
+  not answer them.
+- **Deprecated capabilities are still typed** (`roots`, `sampling`, `logging`, marked
+  `@deprecated`), because older clients and servers still send them.
 
 ![-----------------------------------------------------](.github/assets/rainbow.png)
 

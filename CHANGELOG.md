@@ -7,3 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 with pre-1.0 conventions: minor bumps signal BREAKING changes; patch bumps are safe.
 
 ## [Unreleased]
+
+### Added
+
+- **Shared types** at the package root: `Tool`, `ToolAnnotations`, `CallToolResult`,
+  `InputRequiredResult`, `ContentBlock` and its variants, `Implementation`, `Icon`,
+  `ClientCapabilities`, `ServerCapabilities`, `JsonObject`.
