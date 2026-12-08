@@ -1,7 +1,7 @@
 import { HEADER } from '../../protocol/headers.js';
 import type { JsonRpcResponse } from '../../protocol/jsonrpc.js';
 import { isRecord } from '../../protocol/validate.js';
-import { BodyTooLarge, capped, isEventStream, readJson, readStream } from './body.js';
+import { BodyTooLarge, type CappedBody, capped, isEventStream, readJson, readStream } from './body.js';
 import { rpcError, unauthorizedError } from '../errors.js';
 import type { ClientError, ClientResult } from '../types/errors.js';
 import type { ClientEvent } from '../types/events.js';
@@ -135,7 +135,9 @@ export class Call {
       const signal = AbortSignal.any([this.signal, hangUp.signal]);
       const init: RequestInit = { method: exchange.httpMethod, headers, signal, redirect: 'manual' };
       if (body !== undefined) init.body = body;
-      const response = await (this.options.fetch ?? fetch)(url.href, init);
+      // Guarded like everything else that is awaited: the time limit must hold even with a
+      // `fetch` that pays no attention to the signal it is given.
+      const response = await this.guard((this.options.fetch ?? fetch)(url.href, init));
 
       if (response.type === 'opaqueredirect') {
         throw new Stop({ kind: 'network', message: 'This runtime hides redirects, so they cannot be checked and followed' });
@@ -240,7 +242,14 @@ export class Call {
   /** Reads the answer that is not a redirect, in two steps: get it, then judge it. */
   private async read(hop: Hop, response: Response, hangUp: AbortController): Promise<Sent> {
     const { status, headers } = response;
-    const body = capped(response, this.maxBytes, hangUp);
+    const unguarded = capped(response, this.maxBytes, hangUp);
+    const body: CappedBody = {
+      get bytes() {
+        return unguarded.bytes;
+      },
+      cancel: unguarded.cancel,
+      next: () => this.guard(unguarded.next()),
+    };
     const answered = (bytes: number): void => this.emit(hop, { type: 'response', status, ms: elapsed(hop.started), bytes });
 
     if (status === 401 || status === 403) {

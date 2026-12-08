@@ -1,7 +1,10 @@
 import type { JsonRpcNotification, JsonRpcRequest } from '../../protocol/jsonrpc.js';
+import type { ProtocolVersion } from '../../protocol/versions.js';
 import type { JsonObject } from '../../types/json.js';
+import type { Call } from '../http/transport.js';
 import type { ClientError } from './errors.js';
 import type { HttpMethod } from './events.js';
+import type { McpClientOptions } from './options.js';
 
 // Internal: these describe what the client's own files hand each other, and are not
 // exported from the package.
@@ -24,3 +27,14 @@ export interface Exchange {
 export type Sent =
   | { ok: true; status: number; headers: Headers; result?: JsonObject }
   | { ok: false; error: ClientError };
+
+/** What an operation gives back before the call wraps it with its timing. */
+export type Outcome<T> = { ok: true; value: T } | { ok: false; error: ClientError };
+
+/** What an operation needs to know about the call it is part of. */
+export interface Context {
+  call: Call;
+  options: McpClientOptions;
+  /** The protocol version to speak to the server. */
+  version: ProtocolVersion;
+}

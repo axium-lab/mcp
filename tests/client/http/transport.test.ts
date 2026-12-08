@@ -532,6 +532,18 @@ describe('Call.send — time limit and cancellation', () => {
     expect(await call({ fetch, timeoutMs: 60_000 }, { timeoutMs: 20 }).send(toolsList)).toMatchObject({ ok: false, error: { kind: 'timeout' } });
   });
 
+  it('times out even when fetch ignores the signal', async () => {
+    const { fetch } = stubFetch(() => new Promise<Response>(() => {}));
+
+    expect(await call({ fetch, timeoutMs: 20 }).send(toolsList)).toMatchObject({ ok: false, error: { kind: 'timeout' } });
+  });
+
+  it('times out even when the body ignores the signal', async () => {
+    const { fetch } = stubFetch(() => new Response(new ReadableStream<Uint8Array>({ start() {} })));
+
+    expect(await call({ fetch, timeoutMs: 20 }).send(toolsList)).toMatchObject({ ok: false, error: { kind: 'timeout' } });
+  });
+
   it('times out in the middle of a body', async () => {
     const { fetch } = stubFetch((request) => {
       const body = new ReadableStream<Uint8Array>({
