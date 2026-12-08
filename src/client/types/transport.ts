@@ -31,6 +31,12 @@ export type Sent =
 /** What an operation gives back before the call wraps it with its timing. */
 export type Outcome<T> = { ok: true; value: T } | { ok: false; error: ClientError };
 
+/** One operation of the client, written once for each way of talking to a server. */
+export interface Operation<T> {
+  modern: (context: Context) => Promise<Outcome<T>>;
+  legacy: (context: Context) => Promise<Outcome<T>>;
+}
+
 /** What an operation needs to know about the call it is part of. */
 export interface Context {
   call: Call;

@@ -1,17 +1,12 @@
-import { eraOf, isProtocolVersion, LATEST_PROTOCOL_VERSION, PROTOCOL_VERSIONS, type ProtocolVersion } from '../protocol/versions.js';
+import { eraOf, isProtocolVersion, PROTOCOL_VERSIONS, type ProtocolVersion } from '../protocol/versions.js';
 import { Call } from './http/transport.js';
 import type { McpClient } from './types/client.js';
 import type { ClientResult } from './types/errors.js';
 import type { ClientRequestOptions, McpClientOptions } from './types/options.js';
-import type { Context, Outcome } from './types/transport.js';
+import type { Context, Operation, Outcome } from './types/transport.js';
+import { detect } from './versions/detect.js';
 import * as legacy from './versions/legacy.js';
 import * as modern from './versions/modern.js';
-
-/** One operation, written once for each way of talking to a server. */
-interface Operation<T> {
-  modern: (context: Context) => Promise<Outcome<T>>;
-  legacy: (context: Context) => Promise<Outcome<T>>;
-}
 
 /**
  * A client for one MCP server. It is configuration and nothing else: no connection is
@@ -34,20 +29,20 @@ export function createClient(options: McpClientOptions): McpClient {
   }
 
   /** Sends the operation to the implementation for the server's protocol version. */
-  function dispatch<T>(call: Call, operation: Operation<T>): Promise<Outcome<T>> {
+  async function dispatch<T>(call: Call, operation: Operation<T>): Promise<Outcome<T>> {
     const pinned: unknown = settings.protocolVersion;
     const context = (version: ProtocolVersion): Context => ({ call, options: settings, version });
 
-    if (pinned === undefined) return operation.modern(context(LATEST_PROTOCOL_VERSION));
+    if (pinned === undefined) return detect(operation, context);
     if (!isProtocolVersion(pinned)) {
-      return Promise.resolve({
+      return {
         ok: false,
         error: {
           kind: 'version_unsupported',
           message: `This client does not speak protocol version ${JSON.stringify(pinned)}`,
           supported: [...PROTOCOL_VERSIONS],
         },
-      });
+      };
     }
     return eraOf(pinned) === 'modern' ? operation.modern(context(pinned)) : operation.legacy(context(pinned));
   }
