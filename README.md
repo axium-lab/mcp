@@ -161,6 +161,15 @@ fails the whole call. It also returns the server's `ttlMs` and `cacheScope` when
 Every method also takes `signal` and `timeoutMs` for that call. `listTools` takes `maxPages`
 (default 20). `callTool` takes `capabilities`, `inputResponses`, `requestState` and `tool`.
 
+`discover` takes two more, which only count against a `2025` server and both default to `true`:
+
+| Option | Set to `false` |
+|---|---|
+| `sendInitialized` | Leaves out the `notifications/initialized` that ends the handshake. The protocol asks for it, but `discover` asks the server nothing after it |
+| `closeSession` | Leaves the session, if the server opened one, for the server to expire, instead of closing it with a `DELETE` |
+
+With both set to `false`, `discover` is one request: `initialize`.
+
 ### Finding out the version
 
 Store `protocolVersion` from `discover()` and pass it to `createClient`. Without it the client

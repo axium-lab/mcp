@@ -13,7 +13,7 @@ import type { ClientRequestOptions } from './options.js';
  */
 export interface McpClient {
   /** Asks the server who it is and what it offers. The natural connection test. */
-  discover(options?: ClientRequestOptions): Promise<ClientResult<ServerDescription>>;
+  discover(options?: DiscoverOptions): Promise<ClientResult<ServerDescription>>;
   /** Every tool the server lists, across all its pages. */
   listTools(options?: ListToolsOptions): Promise<ClientResult<ToolList>>;
   /**
@@ -37,6 +37,20 @@ export interface ServerDescription {
   serverInfo?: Implementation;
   /** How the server says it should be used. Written for a model. */
   instructions?: string;
+}
+
+export interface DiscoverOptions extends ClientRequestOptions {
+  /**
+   * For a server of 2025 only. `false` leaves out the `notifications/initialized` that ends
+   * the handshake: the protocol asks for it, but `discover` asks the server nothing after it.
+   * Default true.
+   */
+  sendInitialized?: boolean;
+  /**
+   * For a server of 2025 only. `false` leaves the session, if the server opened one, for
+   * the server to expire, instead of closing it with a `DELETE`. Default true.
+   */
+  closeSession?: boolean;
 }
 
 export interface ListToolsOptions extends ClientRequestOptions {

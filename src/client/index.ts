@@ -10,6 +10,7 @@ export { LATEST_PROTOCOL_VERSION, PROTOCOL_VERSIONS } from '../protocol/versions
 export type { ProtocolVersion } from '../protocol/versions.js';
 export type {
   CallToolOptions,
+  DiscoverOptions,
   ListToolsOptions,
   McpClient,
   ServerDescription,

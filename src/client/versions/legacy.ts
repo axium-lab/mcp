@@ -5,7 +5,7 @@ import { eraOf, isProtocolVersion, PROTOCOL_VERSIONS, type ProtocolVersion } fro
 import type { Implementation } from '../../types/implementation.js';
 import type { JsonObject } from '../../types/json.js';
 import type { CallToolResult, InputRequiredResult } from '../../types/results.js';
-import type { ListToolsOptions, ServerDescription, ToolList } from '../types/client.js';
+import type { DiscoverOptions, ListToolsOptions, ServerDescription, ToolList } from '../types/client.js';
 import type { Context, Exchange, Outcome } from '../types/transport.js';
 import { collectTools, protocol, readCallToolResult, readServer } from './common.js';
 
@@ -43,8 +43,11 @@ interface Session {
 
 // ----------------------------------------------------------- a conversation --
 
-/** Greets the server, agrees a version with it and tells it the handshake is over. */
-async function open(context: Context): Promise<Outcome<Session>> {
+/** The parts of a conversation that a caller may leave out. Both are kept unless it says so. */
+type Courtesies = Pick<DiscoverOptions, 'sendInitialized' | 'closeSession'>;
+
+/** Greets the server, agrees a version with it and, unless told not to, tells it the handshake is over. */
+async function open(context: Context, sendInitialized: boolean): Promise<Outcome<Session>> {
   const { call, options, version } = context;
 
   const greeted = await call.send({
@@ -78,6 +81,7 @@ async function open(context: Context): Promise<Outcome<Session>> {
   const sessionId = greeted.headers.get(HEADER.SESSION_ID);
   if (sessionId !== null && sessionId !== '') headers[HEADER.SESSION_ID] = sessionId;
   const session: Session = { version: chosen, headers, opened: HEADER.SESSION_ID in headers, greeting };
+  if (!sendInitialized) return { ok: true, value: session };
 
   const told = await call.send({ httpMethod: 'POST', headers, message: notification('notifications/initialized') });
   const refused = !told.ok ? told : told.status >= 200 && told.status < 300 ? undefined : httpFailure('notifications/initialized', told.status);
@@ -102,12 +106,12 @@ async function close(context: Context, session: Session): Promise<void> {
 }
 
 /** Runs `work` inside a conversation of its own: handshake before, session closed after. */
-async function converse<T>(context: Context, work: (session: Session) => Promise<Outcome<T>>): Promise<Outcome<T>> {
-  const opened = await open(context);
+async function converse<T>(context: Context, work: (session: Session) => Promise<Outcome<T>>, courtesies: Courtesies = {}): Promise<Outcome<T>> {
+  const opened = await open(context, courtesies.sendInitialized !== false);
   if (!opened.ok) return opened;
 
   const outcome = await work(opened.value);
-  await close(context, opened.value);
+  if (courtesies.closeSession !== false) await close(context, opened.value);
   return outcome;
 }
 
@@ -121,13 +125,15 @@ async function ask(context: Context, session: Session, method: string, params?: 
 
 // ----------------------------------------------------------------- discover --
 
-export function discover(context: Context): Promise<Outcome<ServerDescription>> {
-  return converse(context, async (session) => {
+export function discover(context: Context, options?: DiscoverOptions): Promise<Outcome<ServerDescription>> {
+  const describe = async (session: Session): Promise<Outcome<ServerDescription>> => {
     const server = readServer(session.greeting, session.greeting.serverInfo, 'initialize');
     if (!server.ok) return server;
     // The handshake names one version, so that is all that is known of what the server speaks.
     return { ok: true, value: { protocolVersion: session.version, supportedVersions: [session.version], ...server.value } };
-  });
+  };
+  // The handshake already said everything `discover` returns, so what follows it is the caller's to drop.
+  return converse(context, describe, options);
 }
 
 // --------------------------------------------------------------- tools/list --

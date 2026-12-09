@@ -262,6 +262,39 @@ describe('a server of 2025 — discover', () => {
     expect(methods(requests)).toEqual(['initialize', 'notifications/initialized', 'DELETE']);
   });
 
+  it('leaves out the end of the handshake when told to, and still closes the session', async () => {
+    const { fetch, requests } = stubFetch([json(result(1, greeting('2025-11-25')), { headers: { 'mcp-session-id': 'session-abc' } }), new Response(null, { status: 200 })]);
+
+    expect(await client(fetch).discover({ sendInitialized: false })).toMatchObject({ ok: true, value: { protocolVersion: '2025-11-25' } });
+    expect(methods(requests)).toEqual(['initialize', 'DELETE']);
+    expect(requests[1]?.headers['mcp-session-id']).toBe('session-abc');
+  });
+
+  it('leaves the session open when told to', async () => {
+    const { fetch, requests } = stubFetch([json(result(1, greeting('2025-11-25')), { headers: { 'mcp-session-id': 'session-abc' } }), accepted()]);
+
+    expect(await client(fetch).discover({ closeSession: false })).toMatchObject({ ok: true });
+    expect(methods(requests)).toEqual(['initialize', 'notifications/initialized']);
+  });
+
+  it('makes one request when told to leave out both', async () => {
+    const { fetch, requests } = stubFetch([json(result(1, greeting('2025-11-25')), { headers: { 'mcp-session-id': 'session-abc' } })]);
+
+    expect(await client(fetch).discover({ sendInitialized: false, closeSession: false })).toMatchObject({ ok: true });
+    expect(methods(requests)).toEqual(['initialize']);
+  });
+
+  it('still closes the session of an unfinished handshake when told to leave sessions open', async () => {
+    const { fetch, requests } = stubFetch([
+      json(result(1, greeting('2025-11-25')), { headers: { 'mcp-session-id': 'session-abc' } }),
+      new Response('nope', { status: 500 }),
+      new Response(null, { status: 200 }),
+    ]);
+
+    expect(await client(fetch).discover({ closeSession: false })).toMatchObject({ ok: false, error: { kind: 'http', status: 500 } });
+    expect(methods(requests)).toEqual(['initialize', 'notifications/initialized', 'DELETE']);
+  });
+
   it('does without the server info when the server gives none', async () => {
     const { fetch } = stubFetch([json(result(1, { protocolVersion: '2025-11-25', capabilities: {}, serverInfo: null })), accepted()]);
 

@@ -48,7 +48,7 @@ export function createClient(options: McpClientOptions): McpClient {
   }
 
   return {
-    discover: (request) => run(request, { modern: modern.discover, legacy: legacy.discover }),
+    discover: (request) => run(request, { modern: modern.discover, legacy: (context) => legacy.discover(context, request) }),
     listTools: (request) =>
       run(request, {
         modern: (context) => modern.listTools(context, request),
