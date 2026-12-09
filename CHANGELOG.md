@@ -8,6 +8,15 @@ with pre-1.0 conventions: minor bumps signal BREAKING changes; patch bumps are s
 
 ## [Unreleased]
 
+## [0.1.4] — 2026-12-09
+
+### Fixed
+
+- **Client**: with no `protocolVersion` given, a server that refuses `2026-07-28` as an
+  unsupported version without saying which versions it speaks is now greeted with the handshake
+  of `2025`, instead of the call ending in `version_unsupported`. A server that lists its
+  versions and speaks none of this client's is still not greeted.
+
 ## [0.1.3] — 2026-12-09
 
 ### Added

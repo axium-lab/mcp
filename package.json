@@ -1,6 +1,6 @@
 {
   "name": "@axium-lab/mcp",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "MCP (Model Context Protocol) client and server for gateways: call remote MCP servers and answer MCP clients. Stateless, zero dependencies, runs on Node, Bun, Deno and the edge.",
   "license": "MIT",
   "author": "Axium Lab",
