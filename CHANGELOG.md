@@ -8,6 +8,15 @@ with pre-1.0 conventions: minor bumps signal BREAKING changes; patch bumps are s
 
 ## [Unreleased]
 
+## [0.1.1] — 2026-12-09
+
+### Changed
+
+- **Package description**: says what the package is for, so it reads better on npm.
+- **README**: an Installation section and an npm badge, in place of the "not published yet" note.
+
+## [0.1.0] — 2026-12-08
+
 ### Added
 
 - **Shared types** at the package root: `Tool`, `ToolAnnotations`, `CallToolResult`,

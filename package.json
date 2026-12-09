@@ -1,7 +1,7 @@
 {
   "name": "@axium-lab/mcp",
-  "version": "0.1.0",
-  "description": "Isomorphic, stateless Model Context Protocol client and server building blocks",
+  "version": "0.1.1",
+  "description": "MCP (Model Context Protocol) client and server for gateways: call remote MCP servers and answer MCP clients. Stateless, zero dependencies, runs on Node, Bun, Deno and the edge.",
   "license": "MIT",
   "author": "Axium Lab",
   "contributors": [

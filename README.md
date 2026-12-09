@@ -1,5 +1,6 @@
 # @axium-lab/mcp
 
+[![npm](https://img.shields.io/npm/v/@axium-lab/mcp)](https://www.npmjs.com/package/@axium-lab/mcp)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Dependencies](https://img.shields.io/badge/dependencies-0-e5534b)](package.json)
 
@@ -13,6 +14,7 @@ server, and answer MCP clients.**
   <summary>Table of Contents</summary>
   <ol>
     <li><a href="#about-the-project"> ➤ About The Project</a></li>
+    <li><a href="#installation"> ➤ Installation</a></li>
     <li><a href="#entry-points"> ➤ Entry Points</a></li>
     <li><a href="#protocol-versions"> ➤ Protocol Versions</a></li>
     <li><a href="#client"> ➤ Client</a></li>
@@ -30,9 +32,6 @@ server, and answer MCP clients.**
 
 <!-- ABOUT THE PROJECT -->
 <h2 id="about-the-project"> :pencil: About The Project</h2>
-
-> **Not published yet.** The client and the server are written and tested; the first release is
-> pending.
 
 <p align="justify">
   Built for gateways and anything else that sits between MCP clients and MCP servers. Neither side
@@ -53,6 +52,19 @@ MCP client (Claude…) ──▶ ./server ──▶ YOUR CODE ──▶ ./client
   authentication, permissions or which tools you expose. It reads and writes MCP; what happens in
   between is yours.
 </p>
+
+![-----------------------------------------------------](.github/assets/rainbow.png)
+
+<!-- INSTALLATION -->
+<h2 id="installation"> :inbox_tray: Installation</h2>
+
+Available on [npm](https://www.npmjs.com/package/@axium-lab/mcp):
+
+```bash
+npm i @axium-lab/mcp
+```
+
+Node 22 or later. It has no dependencies to install with it.
 
 ![-----------------------------------------------------](.github/assets/rainbow.png)
 
