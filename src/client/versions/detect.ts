@@ -50,7 +50,9 @@ function notUnderstood(error: ClientError): boolean {
  */
 function legacyVersionAfter(error: ClientError): ProtocolVersion | undefined {
   // The server said which versions it speaks: the newest of them this client speaks too.
-  if (error.kind === 'version_unsupported') return LEGACY_VERSIONS.find((version) => error.supported.includes(version));
+  if (error.kind === 'version_unsupported' && error.supported.length > 0) {
+    return LEGACY_VERSIONS.find((version) => error.supported.includes(version));
+  }
   // It said nothing useful. Ask for the newest; the handshake lets it choose an older one.
-  return notUnderstood(error) ? LEGACY_VERSIONS[0] : undefined;
+  return error.kind === 'version_unsupported' || notUnderstood(error) ? LEGACY_VERSIONS[0] : undefined;
 }

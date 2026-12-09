@@ -102,6 +102,18 @@ describe('no version given — a server of 2025', () => {
     expect(requests[1]?.body).toMatchObject({ method: 'initialize', params: { protocolVersion: '2025-06-18' } });
   });
 
+  it.each([
+    ['without saying which it speaks', undefined],
+    ['with an empty list', { supported: [], requested: '2026-07-28' }],
+  ])('asks for the newest version of 2025 when the server refuses the version %s', async (_label, data) => {
+    const refusal = rpcFailure(-32022, 'Unsupported protocol version', 400, data);
+    const { fetch, requests } = stubFetch(legacyServer(refusal, '2025-06-18', json(result(3, { tools: [] }))));
+
+    expect(await client(fetch).listTools()).toMatchObject({ ok: true });
+    expect(methods(requests)).toEqual(['tools/list', 'initialize', 'notifications/initialized', 'tools/list']);
+    expect(requests[1]?.body).toMatchObject({ params: { protocolVersion: '2025-11-25' } });
+  });
+
   it('does not greet a server that speaks nothing this client does', async () => {
     const refusal = rpcFailure(-32022, 'Unsupported protocol version', 400, { supported: ['2024-11-05'], requested: '2026-07-28' });
     const { fetch, requests } = stubFetch([refusal]);
