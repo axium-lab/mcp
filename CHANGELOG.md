@@ -8,6 +8,8 @@ with pre-1.0 conventions: minor bumps signal BREAKING changes; patch bumps are s
 
 ## [Unreleased]
 
+## [0.1.3] — 2026-12-09
+
 ### Added
 
 - **Client**: `discover`, `listTools` and `callTool` take `sendInitialized` and `closeSession`.
