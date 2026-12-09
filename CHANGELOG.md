@@ -10,9 +10,9 @@ with pre-1.0 conventions: minor bumps signal BREAKING changes; patch bumps are s
 
 ### Added
 
-- **Client**: `discover` takes `sendInitialized` and `closeSession` (`DiscoverOptions`). Both
-  default to `true` and only count against a `2025` server; set to `false`, they leave out the
-  `notifications/initialized` and the `DELETE` of that call, down to one request.
+- **Client**: `discover`, `listTools` and `callTool` take `sendInitialized` and `closeSession`.
+  Both default to `true` and only count against a `2025` server; set to `false`, they leave out
+  the `notifications/initialized` and the `DELETE` of that call. New type `DiscoverOptions`.
 
 ## [0.1.1] — 2026-12-09
 

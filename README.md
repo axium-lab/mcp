@@ -161,14 +161,18 @@ fails the whole call. It also returns the server's `ttlMs` and `cacheScope` when
 Every method also takes `signal` and `timeoutMs` for that call. `listTools` takes `maxPages`
 (default 20). `callTool` takes `capabilities`, `inputResponses`, `requestState` and `tool`.
 
-`discover` takes two more, which only count against a `2025` server and both default to `true`:
+Each of the three also takes two options that only count against a `2025` server and default to
+`true`:
 
-| Option | Set to `false` |
-|---|---|
-| `sendInitialized` | Leaves out the `notifications/initialized` that ends the handshake. The protocol asks for it, but `discover` asks the server nothing after it |
-| `closeSession` | Leaves the session, if the server opened one, for the server to expire, instead of closing it with a `DELETE` |
+| Option | Set to `false` | Works with |
+|---|---|---|
+| `sendInitialized` | Leaves out the `notifications/initialized` that ends the handshake | `discover`: any server. `listTools` and `callTool`: only a server that does not insist on it |
+| `closeSession` | Leaves the session, if the server opened one, for the server to expire, instead of closing it with a `DELETE` | Any server |
 
-With both set to `false`, `discover` is one request: `initialize`.
+The protocol asks for both, so leaving them out is the caller's call. A server that refuses a
+request for arriving before `notifications/initialized` fails that call with the server's error;
+the client does not try again. With both set to `false`, `discover` is one request and the other
+two are `initialize` and the request itself.
 
 ### Finding out the version
 

@@ -350,6 +350,24 @@ describe('a server of 2025 — listTools', () => {
     expect(await client(fetch).listTools()).toMatchObject({ ok: true, value: { tools: [marked], warnings: [] } });
   });
 
+  it('leaves out the end of the handshake and the closing of the session when told to', async () => {
+    const opened = () => json(result(1, greeting('2025-11-25')), { headers: { 'mcp-session-id': 'session-abc' } });
+    const listed = () => json(result(2, { tools: [tool('echo')] }));
+
+    const unfinished = stubFetch([opened(), listed(), new Response(null, { status: 200 })]);
+    expect(await client(unfinished.fetch).listTools({ sendInitialized: false })).toMatchObject({ ok: true, value: { tools: [tool('echo')] } });
+    expect(methods(unfinished.requests)).toEqual(['initialize', 'tools/list', 'DELETE']);
+    expect(unfinished.requests[1]?.headers['mcp-session-id']).toBe('session-abc');
+
+    const unclosed = stubFetch([opened(), accepted(), listed()]);
+    expect(await client(unclosed.fetch).listTools({ closeSession: false })).toMatchObject({ ok: true });
+    expect(methods(unclosed.requests)).toEqual(['initialize', 'notifications/initialized', 'tools/list']);
+
+    const neither = stubFetch([opened(), listed()]);
+    expect(await client(neither.fetch).listTools({ sendInitialized: false, closeSession: false })).toMatchObject({ ok: true });
+    expect(methods(neither.requests)).toEqual(['initialize', 'tools/list']);
+  });
+
   it('closes the session when a page fails', async () => {
     const { fetch, requests } = stubFetch(session('2025-11-25', json(result(2, { tools: [], nextCursor: 'p2' })), new Response('boom', { status: 500 })));
 
@@ -385,6 +403,37 @@ describe('a server of 2025 — callTool', () => {
     expect(requests[0]?.body).toMatchObject({ params: { capabilities: {} } });
     expect(requests[2]?.body).toEqual({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'echo', arguments: { region: 'eu' } } });
     expect(requests[2]?.headers).not.toHaveProperty('mcp-param-region');
+  });
+
+  it('leaves out the end of the handshake and the closing of the session when told to', async () => {
+    const opened = () => json(result(1, greeting('2025-11-25')), { headers: { 'mcp-session-id': 'session-abc' } });
+    const called = () => json(result(2, { content: [text('a')] }));
+
+    const unfinished = stubFetch([opened(), called(), new Response(null, { status: 200 })]);
+    expect(await client(unfinished.fetch).callTool('echo', { text: 'a' }, { sendInitialized: false })).toMatchObject({ ok: true, value: { content: [text('a')] } });
+    expect(methods(unfinished.requests)).toEqual(['initialize', 'tools/call', 'DELETE']);
+    expect(unfinished.requests[1]?.headers['mcp-session-id']).toBe('session-abc');
+
+    const unclosed = stubFetch([opened(), accepted(), called()]);
+    expect(await client(unclosed.fetch).callTool('echo', { text: 'a' }, { closeSession: false })).toMatchObject({ ok: true });
+    expect(methods(unclosed.requests)).toEqual(['initialize', 'notifications/initialized', 'tools/call']);
+
+    const neither = stubFetch([opened(), called()]);
+    expect(await client(neither.fetch).callTool('echo', { text: 'a' }, { sendInitialized: false, closeSession: false })).toMatchObject({ ok: true });
+    expect(methods(neither.requests)).toEqual(['initialize', 'tools/call']);
+  });
+
+  it('passes on the refusal of a server that wanted the handshake finished, and does not try again', async () => {
+    const { fetch, requests } = stubFetch([
+      json(result(1, greeting('2025-11-25'))),
+      json({ jsonrpc: '2.0', id: 2, error: { code: -32602, message: 'Received request before initialization was complete' } }),
+    ]);
+
+    expect(await client(fetch).callTool('echo', { text: 'a' }, { sendInitialized: false })).toMatchObject({
+      ok: false,
+      error: { kind: 'rpc', code: -32602, message: 'Received request before initialization was complete' },
+    });
+    expect(methods(requests)).toEqual(['initialize', 'tools/call']);
   });
 
   it('returns a tool that ran and failed as a result', async () => {

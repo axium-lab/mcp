@@ -56,6 +56,17 @@ export interface DiscoverOptions extends ClientRequestOptions {
 export interface ListToolsOptions extends ClientRequestOptions {
   /** A server that keeps handing out pages past this many is taken for broken. Default 20. */
   maxPages?: number;
+  /**
+   * For a server of 2025 only. `false` leaves out the `notifications/initialized` that ends
+   * the handshake. The protocol asks for it, and a server may refuse the request that
+   * follows without it. Default true.
+   */
+  sendInitialized?: boolean;
+  /**
+   * For a server of 2025 only. `false` leaves the session, if the server opened one, for
+   * the server to expire, instead of closing it with a `DELETE`. Default true.
+   */
+  closeSession?: boolean;
 }
 
 /** What `listTools` returns. */
@@ -98,4 +109,15 @@ export interface CallToolOptions extends ClientRequestOptions {
    * keeps no copy of the tool to look them up in.
    */
   tool?: Pick<Tool, 'inputSchema'>;
+  /**
+   * For a server of 2025 only. `false` leaves out the `notifications/initialized` that ends
+   * the handshake. The protocol asks for it, and a server may refuse the request that
+   * follows without it. Default true.
+   */
+  sendInitialized?: boolean;
+  /**
+   * For a server of 2025 only. `false` leaves the session, if the server opened one, for
+   * the server to expire, instead of closing it with a `DELETE`. Default true.
+   */
+  closeSession?: boolean;
 }

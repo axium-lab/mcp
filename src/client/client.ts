@@ -57,7 +57,7 @@ export function createClient(options: McpClientOptions): McpClient {
     callTool: (name, args, request) =>
       run(request, {
         modern: (context) => modern.callTool(context, name, args, request),
-        legacy: (context) => legacy.callTool(context, name, args),
+        legacy: (context) => legacy.callTool(context, name, args, request),
       }),
   };
 }

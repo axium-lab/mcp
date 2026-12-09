@@ -5,7 +5,7 @@ import { eraOf, isProtocolVersion, PROTOCOL_VERSIONS, type ProtocolVersion } fro
 import type { Implementation } from '../../types/implementation.js';
 import type { JsonObject } from '../../types/json.js';
 import type { CallToolResult, InputRequiredResult } from '../../types/results.js';
-import type { DiscoverOptions, ListToolsOptions, ServerDescription, ToolList } from '../types/client.js';
+import type { CallToolOptions, DiscoverOptions, ListToolsOptions, ServerDescription, ToolList } from '../types/client.js';
 import type { Context, Exchange, Outcome } from '../types/transport.js';
 import { collectTools, protocol, readCallToolResult, readServer } from './common.js';
 
@@ -43,7 +43,7 @@ interface Session {
 
 // ----------------------------------------------------------- a conversation --
 
-/** The parts of a conversation that a caller may leave out. Both are kept unless it says so. */
+/** The parts of a conversation that a caller may leave out, in any method. Both are kept unless it says so. */
 type Courtesies = Pick<DiscoverOptions, 'sendInitialized' | 'closeSession'>;
 
 /** Greets the server, agrees a version with it and, unless told not to, tells it the handshake is over. */
@@ -132,22 +132,29 @@ export function discover(context: Context, options?: DiscoverOptions): Promise<O
     // The handshake names one version, so that is all that is known of what the server speaks.
     return { ok: true, value: { protocolVersion: session.version, supportedVersions: [session.version], ...server.value } };
   };
-  // The handshake already said everything `discover` returns, so what follows it is the caller's to drop.
   return converse(context, describe, options);
 }
 
 // --------------------------------------------------------------- tools/list --
 
 export function listTools(context: Context, options?: ListToolsOptions): Promise<Outcome<ToolList>> {
-  return converse(context, (session) =>
-    collectTools((cursor) => ask(context, session, 'tools/list', cursor === undefined ? undefined : { cursor }), parseTool, options),
+  return converse(
+    context,
+    (session) => collectTools((cursor) => ask(context, session, 'tools/list', cursor === undefined ? undefined : { cursor }), parseTool, options),
+    options,
   );
 }
 
 // --------------------------------------------------------------- tools/call --
 
-export function callTool(context: Context, name: string, args: JsonObject | undefined): Promise<Outcome<CallToolResult | InputRequiredResult>> {
-  return converse(context, async (session) => {
+/** Of `options`, only what shapes the conversation counts here: these versions have no use for the rest. */
+export function callTool(
+  context: Context,
+  name: string,
+  args: JsonObject | undefined,
+  options?: CallToolOptions,
+): Promise<Outcome<CallToolResult | InputRequiredResult>> {
+  const call = async (session: Session): Promise<Outcome<CallToolResult | InputRequiredResult>> => {
     const called = await ask(context, session, 'tools/call', args === undefined ? { name } : { name, arguments: args }, name);
     if (!called.ok) return called;
 
@@ -157,5 +164,6 @@ export function callTool(context: Context, name: string, args: JsonObject | unde
       return protocol(`The server answered tools/call with an unexpected resultType: ${JSON.stringify(resultType)}`);
     }
     return readCallToolResult(called.value);
-  });
+  };
+  return converse(context, call, options);
 }
